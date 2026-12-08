@@ -1,134 +1,88 @@
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+create extension if not exists pgcrypto;
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
-};
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  created_at timestamptz not null default now()
+);
 
-const prices: Record<string, number> = {
-  starter: 2500,
-  business: 7500,
-  pro: 15000
-};
+create table if not exists public.invoices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_name text not null,
+  description text not null,
+  amount numeric(12,2) not null check (amount > 0),
+  status text not null default 'pending'
+    check (status in ('pending','paid','cancelled')),
+  created_at timestamptz not null default now()
+);
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null check (provider in ('mtn','orange')),
+  phone text not null,
+  plan text not null check (plan in ('starter','business','pro')),
+  amount integer not null check (amount > 0),
+  status text not null default 'pending'
+    check (status in ('pending','successful','failed')),
+  provider_reference text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
 
-  try {
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  plan text not null check (plan in ('starter','business','pro')),
+  status text not null default 'active',
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz
+);
 
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("Connexion requise.");
+alter table public.profiles enable row level security;
+alter table public.invoices enable row level security;
+alter table public.payments enable row level security;
+alter table public.subscriptions enable row level security;
 
-    const userClient = createClient(SUPABASE_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } }
-    });
-    const { data: { user }, error: userError } = await userClient.auth.getUser();
-    if (userError || !user) throw new Error("Utilisateur non authentifié.");
+drop policy if exists "profile own read" on public.profiles;
+create policy "profile own read" on public.profiles
+for select to authenticated using (id = auth.uid());
 
-    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
-    const { provider, phone, plan } = await req.json();
+drop policy if exists "profile own insert" on public.profiles;
+create policy "profile own insert" on public.profiles
+for insert to authenticated with check (id = auth.uid());
 
-    if (!["mtn", "orange"].includes(provider)) throw new Error("Moyen de paiement invalide.");
-    if (!prices[plan]) throw new Error("Abonnement invalide.");
-    if (typeof phone !== "string" || !/^\+?[0-9]{9,15}$/.test(phone.replace(/\s/g, ""))) {
-      throw new Error("Numéro de téléphone invalide.");
-    }
+drop policy if exists "invoice own access" on public.invoices;
+create policy "invoice own access" on public.invoices
+for all to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
 
-    if (provider === "orange") {
-      return new Response(JSON.stringify({
-        error: "Orange Money n'est pas encore connecté à une API marchande. Aucun paiement n'a été demandé."
-      }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
-    }
+drop policy if exists "payment own read" on public.payments;
+create policy "payment own read" on public.payments
+for select to authenticated using (user_id = auth.uid());
 
-    const baseUrl = Deno.env.get("MTN_BASE_URL");
-    const subscriptionKey = Deno.env.get("MTN_COLLECTION_SUBSCRIPTION_KEY");
-    const targetEnvironment = Deno.env.get("MTN_TARGET_ENVIRONMENT");
-    const userId = Deno.env.get("MTN_API_USER");
-    const apiKey = Deno.env.get("MTN_API_KEY");
+drop policy if exists "subscription own read" on public.subscriptions;
+create policy "subscription own read" on public.subscriptions
+for select to authenticated using (user_id = auth.uid());
 
-    if (!baseUrl || !subscriptionKey || !targetEnvironment || !userId || !apiKey) {
-      throw new Error("Configuration MTN incomplète dans les secrets Supabase.");
-    }
+create or replace function public.create_profile_for_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles(id,email)
+  values(new.id,new.email)
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end;
+$$;
 
-    const normalizedPhone = phone.replace(/\s/g, "").replace(/^\+/, "");
-    const payerNumber = normalizedPhone.startsWith("237")
-      ? normalizedPhone.slice(3)
-      : normalizedPhone;
-
-    const { data: payment, error: insertError } = await admin
-      .from("payments")
-      .insert({
-        user_id: user.id,
-        provider,
-        phone: normalizedPhone,
-        plan,
-        amount: prices[plan],
-        status: "pending"
-      })
-      .select()
-      .single();
-
-    if (insertError) throw insertError;
-
-    const tokenResponse = await fetch(`${baseUrl}/collection/token/`, {
-      method: "POST",
-      headers: {
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "X-Target-Environment": targetEnvironment,
-        "Authorization": "Basic " + btoa(`${userId}:${apiKey}`)
-      }
-    });
-
-    if (!tokenResponse.ok) {
-      await admin.from("payments").update({ status: "failed" }).eq("id", payment.id);
-      throw new Error("Impossible d'obtenir le jeton MTN. Vérifie tes accès marchands.");
-    }
-
-    const tokenData = await tokenResponse.json();
-
-    const requestResponse = await fetch(`${baseUrl}/collection/v1_0/requesttopay`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${tokenData.access_token}`,
-        "X-Reference-Id": payment.id,
-        "X-Target-Environment": targetEnvironment,
-        "Ocp-Apim-Subscription-Key": subscriptionKey,
-        "Content-Type": "application/json",
-        "X-Callback-Url": Deno.env.get("MTN_CALLBACK_URL") || ""
-      },
-      body: JSON.stringify({
-        amount: String(prices[plan]),
-        currency: "XAF",
-        externalId: payment.id,
-        payer: {
-          partyIdType: "MSISDN",
-          partyId: payerNumber
-        },
-        payerMessage: `Abonnement Facturo ${plan}`,
-        payeeNote: "Paiement abonnement Facturo"
-      })
-    });
-
-    if (requestResponse.status !== 202) {
-      await admin.from("payments").update({ status: "failed" }).eq("id", payment.id);
-      throw new Error("MTN a refusé la demande de paiement. Vérifie les paramètres du compte marchand.");
-    }
-
-    return new Response(JSON.stringify({
-      payment_id: payment.id,
-      status: "pending",
-      message: "Demande MTN envoyée. Confirme le paiement sur ton téléphone."
-    }), { headers: { ...cors, "Content-Type": "application/json" } });
-
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message || "Erreur serveur." }), {
-      status: 400,
-      headers: { ...cors, "Content-Type": "application/json" }
-    });
-  }
-});
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.create_profile_for_new_user();
