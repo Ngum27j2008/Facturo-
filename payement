@@ -1,0 +1,136 @@
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) throw new Error("Connexion requise.");
+
+    const userClient = createClient(url, anon, {
+      global: { headers: { Authorization: authHeader } }
+    });
+    const { data: { user }, error: authError } = await userClient.auth.getUser();
+    if (authError || !user) throw new Error("Utilisateur non authentifié.");
+
+    const { payment_id } = await req.json();
+    if (typeof payment_id !== "string") throw new Error("Identifiant de paiement invalide.");
+
+    const admin = createClient(url, service);
+    const { data: payment, error: paymentError } = await admin
+      .from("payments")
+      .select("*")
+      .eq("id", payment_id)
+      .eq("user_id", user.id)
+      .single();
+
+    if (paymentError || !payment) throw new Error("Paiement introuvable.");
+    if (payment.status === "successful") {
+      return new Response(JSON.stringify({
+        status: "successful",
+        message: "Paiement déjà confirmé. Ton abonnement est actif."
+      }), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
+    if (payment.provider !== "mtn") {
+      throw new Error("Vérification automatique non disponible pour ce fournisseur.");
+    }
+
+    const baseUrl = Deno.env.get("MTN_BASE_URL");
+    const subscriptionKey = Deno.env.get("MTN_COLLECTION_SUBSCRIPTION_KEY");
+    const targetEnvironment = Deno.env.get("MTN_TARGET_ENVIRONMENT");
+    const userId = Deno.env.get("MTN_API_USER");
+    const apiKey = Deno.env.get("MTN_API_KEY");
+
+    if (!baseUrl || !subscriptionKey || !targetEnvironment || !userId || !apiKey) {
+      throw new Error("Configuration MTN incomplète.");
+    }
+
+    const tokenResponse = await fetch(`${baseUrl}/collection/token/`, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": subscriptionKey,
+        "X-Target-Environment": targetEnvironment,
+        "Authorization": "Basic " + btoa(`${userId}:${apiKey}`)
+      }
+    });
+
+    if (!tokenResponse.ok) throw new Error("Échec de l'authentification auprès de MTN.");
+    const tokenData = await tokenResponse.json();
+
+    const statusResponse = await fetch(
+      `${baseUrl}/collection/v1_0/requesttopay/${payment.id}`,
+      {
+        headers: {
+          "Authorization": `Bearer ${tokenData.access_token}`,
+          "X-Target-Environment": targetEnvironment,
+          "Ocp-Apim-Subscription-Key": subscriptionKey
+        }
+      }
+    );
+
+    if (!statusResponse.ok) throw new Error("Impossible de vérifier le paiement auprès de MTN.");
+    const result = await statusResponse.json();
+    const providerStatus = String(result.status || "").toUpperCase();
+
+    if (providerStatus === "SUCCESSFUL") {
+      const { error: updateError } = await admin
+        .from("payments")
+        .update({ status: "successful", updated_at: new Date().toISOString() })
+        .eq("id", payment.id)
+        .eq("status", "pending");
+
+      if (updateError) throw updateError;
+
+      const durationDays = 30;
+      const startsAt = new Date();
+      const endsAt = new Date(startsAt.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+      const { error: subError } = await admin.from("subscriptions").upsert({
+        user_id: user.id,
+        plan: payment.plan,
+        status: "active",
+        starts_at: startsAt.toISOString(),
+        ends_at: endsAt.toISOString()
+      }, { onConflict: "user_id" });
+
+      if (subError) throw subError;
+
+      return new Response(JSON.stringify({
+        status: "successful",
+        message: "Paiement confirmé. Ton abonnement Facturo est activé."
+      }), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
+    if (providerStatus === "FAILED" || providerStatus === "REJECTED") {
+      await admin.from("payments")
+        .update({ status: "failed", updated_at: new Date().toISOString() })
+        .eq("id", payment.id);
+      return new Response(JSON.stringify({
+        status: "failed",
+        message: "Le paiement a échoué ou a été refusé."
+      }), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
+    return new Response(JSON.stringify({
+      status: "pending",
+      message: "Paiement toujours en attente. Réessaie dans quelques instants."
+    }), { headers: { ...cors, "Content-Type": "application/json" } });
+
+  } catch (error) {
+    return new Response(JSON.stringify({ error: error.message || "Erreur serveur." }), {
+      status: 400,
+      headers: { ...cors, "Content-Type": "application/json" }
+    });
+  }
+});
