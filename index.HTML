@@ -2,451 +2,198 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#101827">
-<title>Facturo - Gestion de factures</title>
-<style>
-:root {
-  --bg:#0b1220;
-  --panel:#121e30;
-  --panel2:#18263b;
-  --blue:#4285f4;
-  --text:#f4f7fc;
-  --muted:#94a3b8;
-  --border:#26354b;
-  --green:#24c78b;
-}
-*{box-sizing:border-box}
-body{
-  margin:0;background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
-header{
-  height:70px;padding:0 22px;display:flex;
-  align-items:center;justify-content:space-between;
-  border-bottom:1px solid var(--border);
-  position:sticky;top:0;background:#0b1220;z-index:5;
-}
-.logo{font-size:25px;font-weight:800;letter-spacing:-1px}
-.logo span{color:var(--blue)}
-.header-right{color:var(--muted);font-size:13px}
-.layout{display:flex;min-height:calc(100vh - 70px)}
-nav{
-  width:225px;padding:24px 14px;
-  border-right:1px solid var(--border);flex-shrink:0;
-}
-.nav-title{
-  color:var(--muted);font-size:11px;
-  text-transform:uppercase;letter-spacing:1px;
-  padding:12px;
-}
-.nav-btn{
-  display:block;width:100%;text-align:left;
-  background:transparent;border:0;color:var(--muted);
-  padding:14px 13px;border-radius:9px;margin-bottom:5px;
-}
-.nav-btn.active,.nav-btn:hover{
-  background:#1b3150;color:white;
-}
-main{flex:1;padding:30px;max-width:1200px;margin:auto;width:100%}
-h1{font-size:28px;margin:0 0 8px}
-h2{font-size:19px;margin:0 0 18px}
-p{color:var(--muted);line-height:1.6}
-.page{display:none}
-.page.active{display:block}
-.cards{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:15px;margin:25px 0;
-}
-.card,.panel{
-  background:var(--panel);border:1px solid var(--border);
-  padding:21px;border-radius:14px;
-}
-.stat-label{font-size:13px;color:var(--muted)}
-.stat{font-size:27px;font-weight:750;margin-top:10px}
-.stat.blue{color:#70a7ff}
-.stat.green{color:var(--green)}
-.btn{
-  border:0;border-radius:9px;padding:12px 17px;
-  background:var(--blue);color:white;font-weight:650;
-}
-.btn.secondary{background:var(--panel2);border:1px solid var(--border)}
-.btn.danger{background:#8d303b}
-.btn:active{transform:scale(.98)}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
-table{width:100%;border-collapse:collapse;min-width:500px}
-th,td{text-align:left;padding:14px 10px;border-bottom:1px solid var(--border);font-size:13px}
-th{color:var(--muted);font-weight:600}
-.table-wrap{overflow-x:auto}
-form{display:grid;gap:14px}
-.field{display:grid;gap:7px}
-label{font-size:13px;color:#c7d2e2}
-input,select,textarea{
-  background:#0b1525;border:1px solid var(--border);
-  border-radius:8px;padding:12px;color:white;width:100%;
-  outline:none;
-}
-input:focus,select:focus,textarea:focus{border-color:var(--blue)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-.total{
-  display:flex;justify-content:space-between;
-  padding:13px 0;border-bottom:1px solid var(--border);
-}
-.total.final{font-size:20px;font-weight:800;border:0}
-.badge{
-  background:#153c34;color:#54e0ad;
-  padding:5px 9px;border-radius:20px;font-size:11px;
-}
-.plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.plan{background:var(--panel);border:1px solid var(--border);padding:22px;border-radius:14px}
-.plan h3{margin:0 0 12px}
-.plan ul{padding-left:19px;color:var(--muted);line-height:2}
-.notice{
-  background:#182a43;border:1px solid #31517b;
-  padding:14px;border-radius:10px;color:#c9dcfa;
-  font-size:13px;line-height:1.6;margin:18px 0;
-}
-.empty{color:var(--muted);padding:25px;text-align:center}
-footer{text-align:center;color:#64748b;padding:30px;font-size:12px}
-@media(max-width:750px){
-  .layout{display:block}
-  nav{
-    width:100%;display:flex;overflow-x:auto;
-    padding:8px;border-right:0;border-bottom:1px solid var(--border);
-  }
-  .nav-title{display:none}
-  .nav-btn{white-space:nowrap;width:auto;margin:0 3px;padding:12px}
-  main{padding:22px 15px}
-  .cards{grid-template-columns:1fr}
-  .plan-grid{grid-template-columns:1fr}
-  .grid2{grid-template-columns:1fr}
-  header{padding:0 16px}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facturo — Gestion de factures</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f6fb;color:#172033}
+    header{background:#101b36;color:white;padding:18px 6%;display:flex;justify-content:space-between;align-items:center}
+    header h1{margin:0;color:#69e0b2}main{max-width:950px;margin:30px auto;padding:0 16px}
+    .card{background:white;padding:22px;border-radius:14px;margin-bottom:18px;box-shadow:0 4px 18px #18274412}
+    h2{margin-top:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    input,select,button{width:100%;padding:13px;border:1px solid #d9deea;border-radius:8px;font-size:15px;margin:6px 0}
+    button{background:#126b50;color:white;border:0;font-weight:bold;cursor:pointer}
+    button.secondary{background:#253653}button:disabled{opacity:.5}
+    .muted{color:#68738a;font-size:14px}.hidden{display:none}
+    .plan{border:1px solid #dce3ed;padding:15px;border-radius:10px}
+    .price{font-size:25px;font-weight:bold;color:#126b50}
+    .invoice{padding:12px;border-bottom:1px solid #e7eaf0}
+    #message{padding:12px;border-radius:8px;background:#edf7f2;margin:12px 0}
+  </style>
 </head>
 <body>
-
 <header>
-  <div class="logo">Facturo<span>.</span></div>
-  <div class="header-right">Gestion intelligente de factures</div>
+  <h1>FACTURO</h1>
+  <button id="logout" class="secondary hidden" style="width:auto">Déconnexion</button>
 </header>
-
-<div class="layout">
-<nav>
-  <div class="nav-title">Menu principal</div>
-  <button class="nav-btn active" data-page="dashboard">⌂ Tableau de bord</button>
-  <button class="nav-btn" data-page="invoices">▤ Mes factures</button>
-  <button class="nav-btn" data-page="create">＋ Nouvelle facture</button>
-  <button class="nav-btn" data-page="plans">◇ Abonnements</button>
-  <button class="nav-btn" data-page="account">◎ Mon compte</button>
-</nav>
-
 <main>
+  <div id="message" class="hidden"></div>
 
-<section class="page active" id="dashboard">
-  <h1>Bienvenue sur Facturo 👋</h1>
-  <p>Gérez vos factures et suivez votre activité en un seul endroit.</p>
+  <section id="auth" class="card">
+    <h2>Bienvenue sur Facturo</h2>
+    <p class="muted">Connecte-toi ou crée ton compte.</p>
+    <input id="email" type="email" placeholder="Adresse e-mail">
+    <input id="password" type="password" placeholder="Mot de passe (6 caractères minimum)">
+    <button id="signup">Créer mon compte</button>
+    <button id="login" class="secondary">Me connecter</button>
+  </section>
 
-  <div class="cards">
+  <section id="app" class="hidden">
     <div class="card">
-      <div class="stat-label">Factures créées</div>
-      <div class="stat blue" id="count">0</div>
+      <h2>Mon espace personnel</h2>
+      <p id="userEmail" class="muted"></p>
+      <h3>Créer une facture</h3>
+      <input id="client" placeholder="Nom du client">
+      <input id="description" placeholder="Description de la prestation">
+      <input id="amount" type="number" min="1" placeholder="Montant en FCFA">
+      <button id="createInvoice">Créer la facture</button>
     </div>
+
     <div class="card">
-      <div class="stat-label">Montant total facturé</div>
-      <div class="stat" id="amount">0 FCFA</div>
+      <h2>Mes factures</h2>
+      <div id="invoices" class="muted">Chargement...</div>
     </div>
+
     <div class="card">
-      <div class="stat-label">Factures en attente</div>
-      <div class="stat green" id="pending">0</div>
-    </div>
-  </div>
-
-  <div class="actions">
-    <button class="btn" onclick="showPage('create')">＋ Créer une facture</button>
-    <button class="btn secondary" onclick="showPage('invoices')">Voir mes factures</button>
-  </div>
-
-  <div class="panel">
-    <h2>Dernières factures</h2>
-    <div id="recent" class="empty">Aucune facture pour le moment.</div>
-  </div>
-</section>
-
-<section class="page" id="create">
-  <h1>Nouvelle facture</h1>
-  <p>Renseignez les informations de votre client.</p>
-
-  <div class="panel">
-    <form id="invoiceForm">
-      <div class="field">
-        <label>Nom de votre entreprise</label>
-        <input id="company" placeholder="Ex : Mon entreprise" required>
-      </div>
-      <div class="field">
-        <label>Nom du client</label>
-        <input id="client" placeholder="Nom du client" required>
-      </div>
-      <div class="field">
-        <label>Email du client</label>
-        <input id="email" type="email" placeholder="client@email.com">
-      </div>
-      <div class="grid2">
-        <div class="field">
-          <label>Date de facturation</label>
-          <input id="date" type="date" required>
+      <h2>Choisir un abonnement</h2>
+      <div class="grid">
+        <div class="plan">
+          <h3>Starter</h3><div class="price">2 500 FCFA</div>
+          <p class="muted">Pour commencer</p>
+          <button onclick="subscribe('starter')">Choisir Starter</button>
         </div>
-        <div class="field">
-          <label>Devise</label>
-          <select id="currency">
-            <option value="FCFA">FCFA</option>
-            <option value="EUR">EUR</option>
-            <option value="USD">USD</option>
-          </select>
+        <div class="plan">
+          <h3>Business</h3><div class="price">7 500 FCFA</div>
+          <p class="muted">Pour développer son activité</p>
+          <button onclick="subscribe('business')">Choisir Business</button>
+        </div>
+        <div class="plan">
+          <h3>Pro</h3><div class="price">15 000 FCFA</div>
+          <p class="muted">Pour les professionnels</p>
+          <button onclick="subscribe('pro')">Choisir Pro</button>
         </div>
       </div>
-      <div class="field">
-        <label>Description du service ou produit</label>
-        <textarea id="description" rows="3" placeholder="Description..." required></textarea>
-      </div>
-      <div class="grid2">
-        <div class="field">
-          <label>Quantité</label>
-          <input id="quantity" type="number" min="1" value="1" required>
-        </div>
-        <div class="field">
-          <label>Prix unitaire</label>
-          <input id="price" type="number" min="0" placeholder="Ex : 10000" required>
-        </div>
-      </div>
-      <div class="field">
-        <label>TVA (%)</label>
-        <input id="tax" type="number" min="0" max="100" value="0">
-      </div>
+      <p class="muted">Le paiement doit être confirmé par le fournisseur avant l'activation de l'abonnement.</p>
+    </div>
 
-      <div class="panel">
-        <div class="total"><span>Sous-total</span><strong id="subtotal">0</strong></div>
-        <div class="total"><span>TVA</span><strong id="taxamount">0</strong></div>
-        <div class="total final"><span>Total</span><strong id="grandtotal">0 FCFA</strong></div>
-      </div>
-      <button class="btn" type="submit">Enregistrer la facture</button>
-    </form>
-  </div>
-</section>
-
-<section class="page" id="invoices">
-  <h1>Mes factures</h1>
-  <p>Retrouvez les factures enregistrées dans ce navigateur.</p>
-  <div class="panel">
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>N°</th><th>Client</th><th>Date</th>
-            <th>Montant</th><th>Action</th>
-          </tr>
-        </thead>
-        <tbody id="invoiceRows"></tbody>
-      </table>
+    <div class="card">
+      <h2>Paiement</h2>
+      <select id="provider">
+        <option value="mtn">MTN Mobile Money</option>
+        <option value="orange">Orange Money</option>
+      </select>
+      <input id="payerPhone" placeholder="Numéro du client, ex. 2376XXXXXXXX">
+      <button id="payButton">Continuer vers le paiement</button>
+      <button id="checkPayment" class="secondary hidden">Vérifier mon paiement</button>
+      <p class="muted">Ne partage jamais ton mot de passe ou ton code PIN Mobile Money.</p>
     </div>
-    <div id="noInvoices" class="empty">Aucune facture enregistrée.</div>
-  </div>
-</section>
-
-<section class="page" id="plans">
-  <h1>Nos abonnements</h1>
-  <p>Choisissez la formule adaptée à votre activité.</p>
-  <div class="plan-grid">
-    <div class="plan">
-      <h3>Starter</h3>
-      <p>Pour débuter</p>
-      <ul>
-        <li>Création de factures</li>
-        <li>Suivi des factures</li>
-        <li>Interface simple</li>
-      </ul>
-      <button class="btn secondary" onclick="choosePlan('Starter')">Choisir</button>
-    </div>
-    <div class="plan">
-      <h3>Business</h3>
-      <p>Pour les entreprises</p>
-      <ul>
-        <li>Gestion de factures</li>
-        <li>Suivi de l'activité</li>
-        <li>Outils professionnels</li>
-      </ul>
-      <button class="btn" onclick="choosePlan('Business')">Choisir</button>
-    </div>
-    <div class="plan">
-      <h3>Pro</h3>
-      <p>Pour les professionnels</p>
-      <ul>
-        <li>Fonctionnalités avancées</li>
-        <li>Gestion professionnelle</li>
-        <li>Outils supplémentaires</li>
-      </ul>
-      <button class="btn secondary" onclick="choosePlan('Pro')">Choisir</button>
-    </div>
-  </div>
-  <div class="notice">
-    Les tarifs et le paiement en ligne ne sont pas encore configurés.
-    Aucun paiement ne sera prélevé depuis cette version.
-  </div>
-</section>
-
-<section class="page" id="account">
-  <h1>Mon compte</h1>
-  <p>Informations de démonstration de votre espace Facturo.</p>
-  <div class="panel">
-    <div class="field">
-      <label>Nom de l'entreprise</label>
-      <input id="accountCompany" placeholder="Votre entreprise">
-    </div>
-    <div class="field">
-      <label>Votre email</label>
-      <input id="accountEmail" type="email" placeholder="vous@email.com">
-    </div>
-    <button class="btn" onclick="saveAccount()">Enregistrer</button>
-    <div class="notice">
-      Cette version ne possède pas encore de véritable système de comptes.
-      Les informations restent uniquement dans ce navigateur.
-    </div>
-  </div>
-</section>
-
-<footer>Facturo © 2026 — Simplifiez votre facturation.</footer>
+  </section>
 </main>
-</div>
 
 <script>
-const $ = id => document.getElementById(id);
+const SUPABASE_URL = "REMPLACE_PAR_TON_URL_SUPABASE";
+const SUPABASE_KEY = "REMPLACE_PAR_TA_CLE_PUBLISHABLE_SUPABASE";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let invoices = JSON.parse(localStorage.getItem("facturo_invoices") || "[]");
+let selectedPlan = "starter";
+let currentPaymentId = null;
 
-function showPage(page){
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
-  $(page).classList.add("active");
-  document.querySelector('[data-page="'+page+'"]').classList.add("active");
-  if(page==="invoices") renderInvoices();
-  if(page==="dashboard") updateDashboard();
+function message(text) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.classList.remove("hidden");
 }
-
-document.querySelectorAll(".nav-btn").forEach(btn=>{
-  btn.addEventListener("click",()=>showPage(btn.dataset.page));
+function showApp(user) {
+  document.getElementById("auth").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("logout").classList.remove("hidden");
+  document.getElementById("userEmail").textContent = user.email;
+  loadInvoices();
+}
+async function refreshSession() {
+  const {data:{session}} = await db.auth.getSession();
+  if (session) showApp(session.user);
+}
+document.getElementById("signup").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const {error} = await db.auth.signUp({email,password});
+  if (error) return message(error.message);
+  message("Compte créé. Vérifie ton e-mail si une confirmation est demandée.");
+};
+document.getElementById("login").onclick = async () => {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const {data,error} = await db.auth.signInWithPassword({email,password});
+  if (error) return message(error.message);
+  showApp(data.user);
+};
+document.getElementById("logout").onclick = async () => {
+  await db.auth.signOut();
+  location.reload();
+};
+async function loadInvoices() {
+  const {data,error} = await db.from("invoices").select("*").order("created_at",{ascending:false});
+  const target = document.getElementById("invoices");
+  if (error) { target.textContent = error.message; return; }
+  target.innerHTML = "";
+  if (!data.length) { target.textContent = "Aucune facture pour le moment."; return; }
+  data.forEach(inv => {
+    const item = document.createElement("div");
+    item.className = "invoice";
+    const title = document.createElement("strong");
+    title.textContent = inv.client_name;
+    const detail = document.createElement("div");
+    detail.textContent = `${inv.description} — ${Number(inv.amount).toLocaleString("fr-FR")} FCFA — ${inv.status}`;
+    item.append(title,detail);
+    target.appendChild(item);
+  });
+}
+document.getElementById("createInvoice").onclick = async () => {
+  const client_name = document.getElementById("client").value.trim();
+  const description = document.getElementById("description").value.trim();
+  const amount = Number(document.getElementById("amount").value);
+  if (!client_name || !description || !Number.isFinite(amount) || amount <= 0)
+    return message("Renseigne le client, la description et un montant valide.");
+  const {error} = await db.from("invoices").insert({client_name,description,amount});
+  if (error) return message(error.message);
+  message("Facture enregistrée.");
+  document.getElementById("client").value = "";
+  document.getElementById("description").value = "";
+  document.getElementById("amount").value = "";
+  loadInvoices();
+};
+function subscribe(plan) {
+  selectedPlan = plan;
+  document.getElementById("provider").scrollIntoView({behavior:"smooth"});
+  message("Abonnement sélectionné : " + plan + ". Choisis ton moyen de paiement.");
+}
+document.getElementById("payButton").onclick = async () => {
+  const provider = document.getElementById("provider").value;
+  const phone = document.getElementById("payerPhone").value.trim();
+  if (!phone) return message("Entre le numéro Mobile Money du payeur.");
+  const {data,error} = await db.functions.invoke("create-payment", {
+    body:{provider,phone,plan:selectedPlan}
+  });
+  if (error) return message("Erreur de paiement : " + error.message);
+  if (!data || !data.payment_id) return message(data?.error || "Le paiement n'a pas pu être initialisé.");
+  currentPaymentId = data.payment_id;
+  document.getElementById("checkPayment").classList.remove("hidden");
+  message(data.message || "Demande envoyée. Valide-la sur ton téléphone si une notification apparaît.");
+};
+document.getElementById("checkPayment").onclick = async () => {
+  if (!currentPaymentId) return message("Aucun paiement en attente.");
+  const {data,error} = await db.functions.invoke("payment-status", {
+    body:{payment_id:currentPaymentId}
+  });
+  if (error) return message(error.message);
+  message(data.message || "Statut : " + data.status);
+};
+db.auth.onAuthStateChange((_event,session) => {
+  if (session) showApp(session.user);
 });
-
-function money(value,currency){
-  return new Intl.NumberFormat("fr-FR").format(value)+" "+currency;
-}
-
-function calculate(){
-  const q=Number($("quantity").value)||0;
-  const p=Number($("price").value)||0;
-  const t=Number($("tax").value)||0;
-  const sub=q*p;
-  const vat=sub*t/100;
-  const total=sub+vat;
-  const currency=$("currency").value;
-  $("subtotal").textContent=money(sub,currency);
-  $("taxamount").textContent=money(vat,currency);
-  $("grandtotal").textContent=money(total,currency);
-  return {sub,vat,total,currency};
-}
-
-["quantity","price","tax","currency"].forEach(id=>{
-  $(id).addEventListener("input",calculate);
-});
-
-$("date").value=new Date().toISOString().slice(0,10);
-
-$("invoiceForm").addEventListener("submit",e=>{
-  e.preventDefault();
-  const result=calculate();
-  const invoice={
-    id:Date.now(),
-    number:"FAC-"+Date.now().toString().slice(-7),
-    company:$("company").value.trim(),
-    client:$("client").value.trim(),
-    email:$("email").value.trim(),
-    date:$("date").value,
-    description:$("description").value.trim(),
-    quantity:Number($("quantity").value),
-    price:Number($("price").value),
-    tax:Number($("tax").value),
-    total:result.total,
-    currency:result.currency,
-    status:"En attente"
-  };
-  invoices.unshift(invoice);
-  localStorage.setItem("facturo_invoices",JSON.stringify(invoices));
-  alert("Facture enregistrée avec succès !");
-  e.target.reset();
-  $("date").value=new Date().toISOString().slice(0,10);
-  calculate();
-  showPage("invoices");
-});
-
-function updateDashboard(){
-  $("count").textContent=invoices.length;
-  $("amount").textContent=money(
-    invoices.reduce((sum,i)=>sum+i.total,0),"FCFA"
-  );
-  $("pending").textContent=invoices.filter(i=>i.status==="En attente").length;
-
-  $("recent").innerHTML=invoices.length
-    ? invoices.slice(0,5).map(i=>
-      `<div class="total"><span>${escapeHTML(i.client)}</span><strong>${money(i.total,i.currency)}</strong></div>`
-    ).join("")
-    : "Aucune facture pour le moment.";
-}
-
-function renderInvoices(){
-  $("invoiceRows").innerHTML=invoices.map(i=>`
-    <tr>
-      <td>${escapeHTML(i.number)}</td>
-      <td>${escapeHTML(i.client)}</td>
-      <td>${escapeHTML(i.date)}</td>
-      <td>${money(i.total,i.currency)}</td>
-      <td><button class="btn danger" onclick="deleteInvoice(${i.id})">Supprimer</button></td>
-    </tr>
-  `).join("");
-  $("noInvoices").style.display=invoices.length?"none":"block";
-}
-
-function deleteInvoice(id){
-  if(!confirm("Supprimer cette facture ?")) return;
-  invoices=invoices.filter(i=>i.id!==id);
-  localStorage.setItem("facturo_invoices",JSON.stringify(invoices));
-  renderInvoices();
-  updateDashboard();
-}
-
-function choosePlan(name){
-  alert("Vous avez sélectionné l'offre "+name+
-  ". Le paiement sera activé après la configuration du serveur.");
-}
-
-function saveAccount(){
-  localStorage.setItem("facturo_company",$("accountCompany").value);
-  localStorage.setItem("facturo_email",$("accountEmail").value);
-  alert("Informations enregistrées sur cet appareil.");
-}
-
-function escapeHTML(value){
-  return String(value).replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  })[c]);
-}
-
-$("accountCompany").value=localStorage.getItem("facturo_company")||"";
-$("accountEmail").value=localStorage.getItem("facturo_email")||"";
-
-calculate();
-updateDashboard();
+refreshSession();
 </script>
 </body>
 </html>
